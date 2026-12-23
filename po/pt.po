@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-07-29 13:53+0300\n"
-"PO-Revision-Date: 2026-11-23 11:31+0000\n"
+"PO-Revision-Date: 2026-12-19 18:16+0000\n"
 "Last-Translator: Hugo Carvalho <hugokarvalho@hotmail.com>\n"
 "Language-Team: Portuguese <dev@pardus.org.tr>\n"
 "Language: pt\n"
@@ -180,6 +180,10 @@ msgid ""
 "The system may still trust this certificate. Run 'update-ca-certificates' as "
 "administrator to fix it."
 msgstr ""
+"Não foi possível instalar ‘{}’ e a alteração não pôde ser totalmente "
+"revertida. O sistema pode continuar a considerar este certificado como "
+"fiável. Execute o comando ‘update-ca-certificates’ como administrador para "
+"resolver o problema."
 
 #: src/MainWindow.py:201
 msgid "Yes"
@@ -191,7 +195,7 @@ msgstr "Não"
 
 #: src/MainWindow.py:299
 msgid "The certificate file has been changed. Please open it again."
-msgstr ""
+msgstr "O ficheiro do certificado foi alterado. Por favor, abra-o novamente."
 
 #: src/MainWindow.py:212
 msgid "This certificate has expired."
@@ -205,8 +209,8 @@ msgstr "Este certificado ainda não é válido."
 msgid ""
 "Self-signed root CA. Trusting it means trusting every certificate it signs."
 msgstr ""
-"Autoridade de Certificação (CA) root assinada automaticamente. Confiar "
-"nela significa confiar em todos os certificados que esta assina."
+"Autoridade de Certificação (CA) root assinada automaticamente. Confiar nela "
+"significa confiar em todos os certificados que esta assina."
 
 #: src/MainWindow.py:221
 msgid "This is not a CA certificate."
@@ -235,8 +239,8 @@ msgstr "Não é um certificado CA"
 #: src/MainWindow.py:357
 msgid "Only CA certificates can be added to the browser trust store."
 msgstr ""
-"Apenas os certificados CA podem ser adicionados ao repositório fidedigno "
-"do navegador."
+"Apenas os certificados CA podem ser adicionados ao repositório fidedigno do "
+"navegador."
 
 #: src/MainWindow.py:369
 msgid "Certificate already exists"
