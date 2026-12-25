@@ -6,21 +6,39 @@ Both browsers use NSS dbs on Linux, underlying operations
 Only the db *location* differs:
 
   - Firefox: one cert9.db per profile, discovered via profiles.ini
-  - Chrome/Chromium: one shared cert db at ~/.pki/nssdb, no profiles
+  - Chrome/Chromium: one shared cert db, no profiles
+
+Since Firefox 147 and Chrome 146 both locations follow the XDG directories
+for new users. A browser keeps using its old directory if that exists.
 
 A browser is only listed when it is installed.
 """
 
 import configparser
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+
+def _xdg_dir(variable, default):
+    """
+    Return an XDG base directory, unset or empty variable means the default
+    """
+    return Path(os.environ.get(variable) or Path.home() / default)
+
+
 FIREFOX_CONFIG_DIR = Path.home() / ".mozilla" / "firefox"
+FIREFOX_XDG_CONFIG_DIR = (
+    _xdg_dir("XDG_CONFIG_HOME", ".config") / "mozilla" / "firefox"
+)
 FIREFOX_COMMANDS = ("firefox", "firefox-esr")
 
 CHROME_NSSDB_PATH = Path.home() / ".pki" / "nssdb"
+CHROME_XDG_NSSDB_PATH = (
+    _xdg_dir("XDG_DATA_HOME", ".local/share") / "pki" / "nssdb"
+)
 CHROME_COMMANDS = (
     ("google-chrome", "Chrome"),
     ("google-chrome-stable", "Chrome"),
@@ -53,6 +71,16 @@ def _is_nss_db(path):
     return (path / "cert9.db").is_file()
 
 
+def _dir_in_use(old, xdg):
+    """
+    Return the directory the browser uses, the old one wins if both exist.
+    If none exists yet, the old one works with every browser version
+    """
+    if xdg.is_dir() and not old.is_dir():
+        return xdg
+    return old
+
+
 def _firefox_installed():
     return any(_command_exists(cmd) for cmd in FIREFOX_COMMANDS)
 
@@ -71,7 +99,8 @@ def list_firefox_profiles():
     if not _firefox_installed():
         return []
 
-    ini_path = FIREFOX_CONFIG_DIR / "profiles.ini"
+    config_dir = _dir_in_use(FIREFOX_CONFIG_DIR, FIREFOX_XDG_CONFIG_DIR)
+    ini_path = config_dir / "profiles.ini"
     if not ini_path.is_file():
         return []
 
@@ -87,7 +116,7 @@ def list_firefox_profiles():
             continue
         name = config[section].get("Name", path)
         is_relative = config[section].get("IsRelative", "1") == "1"
-        db_path = (FIREFOX_CONFIG_DIR / path) if is_relative else Path(path)
+        db_path = (config_dir / path) if is_relative else Path(path)
         if _is_nss_db(db_path):
             profiles.append(BrowserProfile("firefox", f"Firefox — {name}", db_path))
     return profiles
@@ -97,7 +126,8 @@ def list_chrome_profiles():
     label = _chrome_label()
     if label is None:
         return []
-    return [BrowserProfile("chrome", label, CHROME_NSSDB_PATH)]
+    db_path = _dir_in_use(CHROME_NSSDB_PATH, CHROME_XDG_NSSDB_PATH)
+    return [BrowserProfile("chrome", label, db_path)]
 
 
 def list_profiles():

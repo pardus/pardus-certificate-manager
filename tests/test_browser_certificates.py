@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from browsers import browser_cert_store as browsers
@@ -71,6 +73,75 @@ def test_list_chrome_empty_without_db(tmp_path, monkeypatch):
     monkeypatch.setattr(browsers, "CHROME_NSSDB_PATH", tmp_path)
     with patch.object(browsers, "_chrome_label", return_value="Chrome"):
         assert browsers.list_chrome_profiles() == []
+
+
+def test_xdg_dir_follows_the_variable(tmp_path, monkeypatch):
+    default = Path.home() / ".local/share"
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    assert browsers._xdg_dir("XDG_DATA_HOME", ".local/share") == tmp_path
+    monkeypatch.setenv("XDG_DATA_HOME", "")
+    assert browsers._xdg_dir("XDG_DATA_HOME", ".local/share") == default
+    monkeypatch.delenv("XDG_DATA_HOME")
+    assert browsers._xdg_dir("XDG_DATA_HOME", ".local/share") == default
+
+
+def _write_firefox_profile(config_dir, name):
+    profile_dir = config_dir / f"abcd.{name}"
+    profile_dir.mkdir(parents=True)
+    (profile_dir / "cert9.db").write_bytes(b"fake")
+    (config_dir / "profiles.ini").write_text(
+        f"[Profile0]\nName={name}\nIsRelative=1\nPath=abcd.{name}\n"
+    )
+    return profile_dir
+
+
+def test_list_firefox_profiles_from_xdg_dir(tmp_path, monkeypatch):
+    # New users have no ~/.mozilla/firefox
+    profile_dir = _write_firefox_profile(tmp_path / "xdg", "new")
+    monkeypatch.setattr(browsers, "FIREFOX_CONFIG_DIR", tmp_path / "missing")
+    monkeypatch.setattr(browsers, "FIREFOX_XDG_CONFIG_DIR", tmp_path / "xdg")
+
+    with patch.object(browsers, "_firefox_installed", return_value=True):
+        profiles = browsers.list_firefox_profiles()
+
+    assert [p.db_path for p in profiles] == [profile_dir]
+
+
+def test_list_firefox_profiles_prefers_old_dir(tmp_path, monkeypatch):
+    # Firefox ignores the XDG directory while ~/.mozilla/firefox exists
+    profile_dir = _write_firefox_profile(tmp_path / "old", "old")
+    _write_firefox_profile(tmp_path / "xdg", "new")
+    monkeypatch.setattr(browsers, "FIREFOX_CONFIG_DIR", tmp_path / "old")
+    monkeypatch.setattr(browsers, "FIREFOX_XDG_CONFIG_DIR", tmp_path / "xdg")
+
+    with patch.object(browsers, "_firefox_installed", return_value=True):
+        profiles = browsers.list_firefox_profiles()
+
+    assert [p.db_path for p in profiles] == [profile_dir]
+
+
+@pytest.mark.parametrize(
+    "existing, used",
+    [
+        (["xdg"], "xdg"),
+        # Chrome ignores the XDG directory while ~/.pki/nssdb exists
+        (["old", "xdg"], "old"),
+        # Chrome was never started. Every version uses the old directory
+        # once it exists
+        ([], "old"),
+    ],
+)
+def test_chrome_db_is_the_one_chrome_uses(tmp_path, monkeypatch, existing, used):
+    for name in existing:
+        (tmp_path / name).mkdir()
+    monkeypatch.setattr(browsers, "CHROME_NSSDB_PATH", tmp_path / "old")
+    monkeypatch.setattr(browsers, "CHROME_XDG_NSSDB_PATH", tmp_path / "xdg")
+
+    with patch.object(browsers, "_chrome_label", return_value="Chromium"):
+        profiles = browsers.list_chrome_profiles()
+
+    assert [p.db_path for p in profiles] == [tmp_path / used]
 
 
 def test_list_certificates_parses_certutil_output():
